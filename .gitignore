@@ -1,0 +1,20 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+.vscode/
+*.db
+hello.txt
+
+# 大文件与作业附件（不上传 GitHub）
+*.mp4
+*.zip
+*.docx
+*.pptx
+*.xlsx
+*.pdf
+*.jpg
+*.jpeg
+*.png
+hw3/

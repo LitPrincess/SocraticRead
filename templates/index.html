@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SocraticRead 控制台</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; display: flex; justify-content: center; height: 100vh; }
+        .chat-container { width: 100%; max-width: 800px; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); display: flex; flex-direction: column; }
+        .chat-header { background: #2c3e50; color: white; padding: 15px; text-align: center; font-size: 1.2em; font-weight: bold; }
+        .mode-bar { display: flex; gap: 8px; justify-content: center; padding: 10px; background: #ecf0f1; border-bottom: 1px solid #ddd; }
+        .mode-bar button { padding: 6px 14px; border: 1px solid #bdc3c7; background: white; border-radius: 4px; cursor: pointer; }
+        .mode-bar button.active { background: #3498db; color: white; border-color: #3498db; }
+        .chat-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message { padding: 12px 18px; border-radius: 8px; max-width: 85%; line-height: 1.6; word-wrap: break-word; }
+        .user-msg { background: #3498db; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .agent-msg { background: #ecf0f1; color: #2c3e50; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .action-msg { background: #fff3cd; color: #856404; align-self: flex-start; font-size: 0.9em; border-left: 4px solid #ffeeba; margin-left: 10px;}
+        .loading { color: #7f8c8d; font-style: italic; align-self: flex-start;}
+        .input-area { display: flex; padding: 15px; border-top: 1px solid #ddd; background: #fafafa; }
+        .input-area input { flex: 1; padding: 12px; border: 1px solid #ccc; border-radius: 5px; outline: none; font-size: 1em;}
+        .input-area button { margin-left: 10px; padding: 12px 25px; background: #2c3e50; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 1em;}
+        .input-area button:hover { background: #1a252f; }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">SocraticRead · 启发式阅读控制台</div>
+        <div class="mode-bar">
+            <button id="mode-socratic" class="active" onclick="setMode('socratic')">苏格拉底阅读</button>
+            <button id="mode-agent" onclick="setMode('agent')">联网 Agent</button>
+        </div>
+        <div class="chat-box" id="chat-box">
+            <div class="message agent-msg">系统已启动。苏格拉底模式下，我会用启发式提问引导你深度阅读；Agent 模式支持联网搜索与本地命令执行。</div>
+        </div>
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="输入阅读问题或指令..." onkeypress="handleEnter(event)">
+            <button onclick="sendMessage()">发送</button>
+        </div>
+    </div>
+
+    <script>
+        const chatBox = document.getElementById("chat-box");
+        const userInput = document.getElementById("user-input");
+        let currentMode = "socratic";
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById("mode-socratic").classList.toggle("active", mode === "socratic");
+            document.getElementById("mode-agent").classList.toggle("active", mode === "agent");
+        }
+
+        function appendMessage(text, className) {
+            const div = document.createElement("div");
+            div.className = `message ${className}`;
+            div.innerText = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+            return div;
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            appendMessage(text, "user-msg");
+            userInput.value = "";
+
+            const loadingNode = appendMessage("导师思考中，请稍候...", "loading");
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text, mode: currentMode })
+                });
+                const data = await response.json();
+
+                chatBox.removeChild(loadingNode);
+
+                if (data.responses) {
+                    data.responses.forEach(res => {
+                        if (res.type === "action") {
+                            appendMessage(res.content, "action-msg");
+                        } else if (res.type === "finish") {
+                            appendMessage(res.content, "agent-msg");
+                        }
+                    });
+                }
+            } catch (error) {
+                chatBox.removeChild(loadingNode);
+                appendMessage("网络或服务器响应超时！", "agent-msg");
+            }
+        }
+
+        function handleEnter(e) {
+            if (e.key === "Enter") sendMessage();
+        }
+    </script>
+</body>
+</html>
